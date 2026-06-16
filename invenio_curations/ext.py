@@ -79,8 +79,9 @@ class InvenioCurations:
             if k.startswith("CURATIONS_"):
                 app.config.setdefault(k, getattr(config, k))
         if app.config.get("REQUESTS_REVIEWERS_ENABLED"):
-            msg = "Invenio-curations cannot be installed with reviewers feature enabled yet."
-            raise Exception(msg)
+            app.logger.warning(
+                "Invenio-Curations does not support the request reviewers feature yet."
+            )
 
     def service_configs(self, app: Flask) -> ServiceConfigs:
         """Customized service configs."""
