@@ -9,6 +9,7 @@
 """Utils module."""
 
 import nh3
+from flask import current_app
 from flask_principal import Identity
 from invenio_accounts.models import User
 from invenio_db import db
@@ -16,6 +17,11 @@ from invenio_db import db
 
 class HTMLParseError(Exception):
     """Custom HTML parsing exception."""
+
+
+def curations_enabled() -> bool:
+    """Return whether the curations module is enabled."""
+    return bool(current_app.config.get("CURATIONS_ENABLED", True))
 
 
 def cleanup_html_tags(text: str) -> str:

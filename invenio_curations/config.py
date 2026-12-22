@@ -101,5 +101,12 @@ for approval.
 Also used for creating rdm-records demo records in testing.
 """
 
+CURATIONS_ENABLED = True
+"""Whether the curations module is enabled.
+
+When disabled, the curation workflows (the ``CurationComponent`` checks and the
+auto-review task) are short-circuited and become no-ops.
+"""
+
 CURATIONS_IGNORED_FIELDS_FOR_RESET = ["metadata.publication_date", "metadata.version"]
 """List of fields that should not trigger accepted requests to be reset."""

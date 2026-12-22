@@ -28,7 +28,7 @@ from . import CurationRequestService
 from .comment import CommentProcessor
 from .diff import DiffProcessor
 from .errors import CurationRequestNotAcceptedError
-from .utils import delete_field_from_dict, is_identity_privileged
+from .utils import curations_enabled, delete_field_from_dict, is_identity_privileged
 
 
 def _get_curations_service() -> CurationRequestService:
@@ -62,6 +62,8 @@ class CurationComponent(ServiceComponent, ABC):
         **kwargs: Any,  # noqa: ARG002
     ) -> None:
         """Check if record curation request has been accepted."""
+        if not curations_enabled():
+            return
         # The `PIDComponent` takes care of calling `record.register()` which sets the
         # status for `record.pid.status` to "R", but the draft's dictionary data
         # only gets updated via `record.commit()` (which is performed by the `uow`).
@@ -98,6 +100,8 @@ class CurationComponent(ServiceComponent, ABC):
         force: bool = False,  # noqa: ARG002
     ) -> None:
         """Delete a draft."""
+        if not curations_enabled():
+            return
         request = _get_curations_service().get_review(
             system_identity,
             draft,
@@ -189,6 +193,8 @@ class CurationComponent(ServiceComponent, ABC):
         errors: list[dict] | None = None,
     ) -> None:
         """Update draft handler."""
+        if not curations_enabled():
+            return
         has_published_record = record is not None and record.is_published
         if has_published_record and _get_curations_service().allow_publishing_edits:
             return
