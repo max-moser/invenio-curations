@@ -22,6 +22,9 @@ from invenio_records_resources.services.records.results import RecordItem, Recor
 from invenio_records_resources.services.uow import unit_of_work
 from invenio_requests.customizations.request_types import RequestType
 from invenio_requests.proxies import current_request_type_registry
+from invenio_requests.records.api import Request
+
+from .cache import clear_curations_cache, get_curations_cache
 from invenio_requests.registry import TypeRegistry
 from invenio_requests.services import RequestsService
 from invenio_requests.services.results import ResolverRegistry
@@ -125,16 +128,29 @@ class CurationRequestService:
             list[str], current_app.config.get("CURATIONS_IGNORED_FIELDS_FOR_RESET", [])
         )
 
-    def get_review(
+    def _get_topic_request(
         self,
         identity: Identity,
         topic: RDMDraft,
-        **kwargs: Any,
-    ) -> dict[str, Any] | None:
-        """Get the curation review for a topic."""
+    ) -> Request | None:
+        """Return the single curation request for a topic (cached in ``flask.g``).
+
+        There is at most one curation request per record, so no list handling is
+        needed. The request is built from the search hit, so the existing
+        dict-style access (e.g. ``request["id"]``/``request["is_open"]``) keeps
+        working while attribute access (e.g. ``request.reviewers``) is also
+        available.
+
+        :returns: The curation request, or ``None`` if none exists for the topic.
+        """
         topic_reference: dict = ResolverRegistry.reference_entity(topic)
         # Assume there is only one item in the reference dict
         topic_key, topic_value = next(iter(topic_reference.items()))
+
+        cache = get_curations_cache()
+        key = (topic_key, topic_value)
+        if key in cache:
+            return cache[key]
 
         results: RecordList = self.requests_service.search(
             identity,
@@ -145,37 +161,43 @@ class CurationRequestService:
                     dsl.Q("term", **{f"topic.{topic_key}": topic_value}),
                 ],
             ),
-            **kwargs,
         )
 
         if results.total == 0:
+            cache[key] = None
             return None
 
-        return cast(dict[str, Any], next(results.hits))
+        request = self.requests_service.record_cls(next(results.hits))
+        cache[key] = request
+        return request
+
+    def get_review(
+        self,
+        identity: Identity,
+        topic: RDMDraft,
+        **kwargs: Any,  # noqa: ARG002
+    ) -> Request | None:
+        """Get the curation review for a topic.
+
+        The result is cached for the current request via
+        :meth:`_get_topic_request`.
+        """
+        return self._get_topic_request(identity, topic)
 
     def accepted_record(
         self,
         identity: Identity,
         record: RDMDraft,
-    ) -> dict[str, Any] | None:
+    ) -> Request | None:
         """Check if current version of record has been accepted."""
-        topic_reference = ResolverRegistry.reference_entity(record)
-        # Assume there is only one item in the reference dict
-        topic_key, topic_value = next(iter(topic_reference.items()))
-
-        results: RecordList = self.requests_service.search(
-            identity,
-            extra_filter=dsl.query.Bool(
-                "must",
-                must=[
-                    dsl.Q("term", **{"type": self.request_type_cls.type_id}),
-                    dsl.Q("term", **{f"topic.{topic_key}": topic_value}),
-                    dsl.Q("term", **{"is_open": False}),
-                    dsl.Q("term", **{"status": "accepted"}),
-                ],
-            ),
-        )
-        return next(results.hits) if results.total > 0 else None
+        request = self._get_topic_request(identity, record)
+        if (
+            request is not None
+            and request.status == "accepted"
+            and not request.is_open
+        ):
+            return request
+        return None
 
     @unit_of_work()
     def create(
@@ -220,7 +242,7 @@ class CurationRequestService:
         if data:
             default_data.update(data)
 
-        return self.requests_service.create(
+        result = self.requests_service.create(
             identity,
             default_data,
             self.request_type_cls,
@@ -230,6 +252,9 @@ class CurationRequestService:
             uow=uow,
             **kwargs,
         )
+        # A request was just created, so the cached lookup for this topic is stale.
+        clear_curations_cache()
+        return result
 
     def search(
         self,

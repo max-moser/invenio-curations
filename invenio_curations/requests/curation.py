@@ -26,6 +26,7 @@ from invenio_curations.notifications.builders import (
     CurationRequestReviewNotificationBuilder,
     CurationRequestSubmitNotificationBuilder,
 )
+from invenio_curations.services.cache import clear_curations_cache
 
 
 class CurationCreateAndSubmitAction(actions.CreateAndSubmitAction):
@@ -33,6 +34,7 @@ class CurationCreateAndSubmitAction(actions.CreateAndSubmitAction):
 
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the create & submit action."""
+        clear_curations_cache()
         uow.register(
             NotificationOp(
                 CurationRequestSubmitNotificationBuilder.build(
@@ -53,6 +55,7 @@ class CurationSubmitAction(actions.SubmitAction):
 
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the submit action."""
+        clear_curations_cache()
         uow.register(
             NotificationOp(
                 CurationRequestSubmitNotificationBuilder.build(
@@ -72,6 +75,7 @@ class CurationAcceptAction(actions.AcceptAction):
 
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the accept action."""
+        clear_curations_cache()
         uow.register(
             NotificationOp(
                 CurationRequestAcceptNotificationBuilder.build(
@@ -89,6 +93,11 @@ class CurationDeclineAction(actions.DeclineAction):
 
     # Instead of declining, the record should be critiqued.
     status_from: Final[list[str]] = []
+
+    def execute(self, identity: Identity, uow: UnitOfWork) -> None:
+        """Execute the decline action."""
+        clear_curations_cache()
+        super().execute(identity, uow)
 
 
 class CurationCancelAction(actions.CancelAction):
@@ -109,11 +118,21 @@ class CurationCancelAction(actions.CancelAction):
         "pending_resubmission",
     ]
 
+    def execute(self, identity: Identity, uow: UnitOfWork) -> None:
+        """Execute the cancel action."""
+        clear_curations_cache()
+        super().execute(identity, uow)
+
 
 class CurationExpireAction(actions.ExpireAction):
     """Expire a request."""
 
     status_from: Final[list[str]] = ["submitted", "critiqued", "resubmitted"]
+
+    def execute(self, identity: Identity, uow: UnitOfWork) -> None:
+        """Execute the expire action."""
+        clear_curations_cache()
+        super().execute(identity, uow)
 
 
 class CurationDeleteAction(actions.DeleteAction):
@@ -135,6 +154,11 @@ class CurationDeleteAction(actions.DeleteAction):
         "pending_resubmission",
     ]
 
+    def execute(self, identity: Identity, uow: UnitOfWork) -> None:
+        """Execute the delete action."""
+        clear_curations_cache()
+        super().execute(identity, uow)
+
 
 class CurationReviewAction(actions.RequestAction):
     """Mark request as review."""
@@ -144,6 +168,7 @@ class CurationReviewAction(actions.RequestAction):
 
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the review action."""
+        clear_curations_cache()
         uow.register(
             NotificationOp(
                 CurationRequestReviewNotificationBuilder.build(
@@ -164,6 +189,7 @@ class CurationCritiqueAction(actions.RequestAction):
 
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the critique action."""
+        clear_curations_cache()
         uow.register(
             NotificationOp(
                 CurationRequestCritiqueNotificationBuilder.build(
@@ -189,6 +215,7 @@ class CurationResubmitAction(actions.RequestAction):
 
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the resubmit action."""
+        clear_curations_cache()
         uow.register(
             NotificationOp(
                 CurationRequestResubmitNotificationBuilder.build(
@@ -212,6 +239,7 @@ class CurationPendingResubmissionAction(actions.RequestAction):
 
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the pending_resubmit action."""
+        clear_curations_cache()
         super().execute(identity, uow)
 
 
