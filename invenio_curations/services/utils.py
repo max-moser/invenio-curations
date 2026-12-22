@@ -8,6 +8,9 @@
 
 """Utils module."""
 
+from collections.abc import Callable
+from typing import Any
+
 import nh3
 from flask import current_app
 from flask_principal import Identity
@@ -22,6 +25,47 @@ class HTMLParseError(Exception):
 def curations_enabled() -> bool:
     """Return whether the curations module is enabled."""
     return bool(current_app.config.get("CURATIONS_ENABLED", True))
+
+
+def auto_accept_enabled(request: Any) -> bool:
+    """Return whether the given curation request should be auto-accepted.
+
+    The ``CURATIONS_AUTO_ACCEPT_CURATION_REQUESTS`` config can either be a plain
+    boolean or a callable accepting the request and returning a boolean.
+    """
+    conf = current_app.config.get("CURATIONS_AUTO_ACCEPT_CURATION_REQUESTS", False)
+    if callable(conf):
+        return bool(conf(request))
+    return bool(conf)
+
+
+def auto_remarks(request: Any) -> list[str]:
+    """Generate automatic remarks for the given curation request.
+
+    The ``CURATIONS_AUTO_REMARKS_GENERATOR`` config is a callable accepting the
+    request and returning a list of remark strings. Returns an empty list when
+    not configured.
+    """
+    generator: Callable[[Any], list[str]] | None = current_app.config.get(
+        "CURATIONS_AUTO_REMARKS_GENERATOR"
+    )
+    if generator is None:
+        return []
+    return list(generator(request))
+
+
+def auto_review_configured() -> bool:
+    """Return whether the auto-review task should be scheduled.
+
+    Only schedules work when curations are enabled and at least one of the
+    auto-accept or auto-remarks configs is active.
+    """
+    if not curations_enabled():
+        return False
+    acc = current_app.config.get("CURATIONS_AUTO_ACCEPT_CURATION_REQUESTS", False)
+    return bool(acc) or (
+        current_app.config.get("CURATIONS_AUTO_REMARKS_GENERATOR") is not None
+    )
 
 
 def cleanup_html_tags(text: str) -> str:

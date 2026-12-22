@@ -15,7 +15,7 @@ from flask_principal import Identity
 from invenio_i18n import lazy_gettext as _
 from invenio_notifications.services.uow import NotificationOp
 from invenio_records_resources.services import EndpointLink
-from invenio_records_resources.services.uow import UnitOfWork
+from invenio_records_resources.services.uow import TaskOp, UnitOfWork
 from invenio_requests.customizations import RequestState, RequestType, actions
 from invenio_requests.customizations.actions import RequestAction
 
@@ -27,6 +27,23 @@ from invenio_curations.notifications.builders import (
     CurationRequestSubmitNotificationBuilder,
 )
 from invenio_curations.services.cache import clear_curations_cache
+from invenio_curations.services.utils import auto_review_configured
+
+
+def _maybe_schedule_auto_review(uow: UnitOfWork, request) -> None:
+    """Schedule the auto-review task if auto-review is configured."""
+    if not auto_review_configured():
+        return
+    # imported lazily to avoid a circular import between ``requests`` and ``tasks``
+    from invenio_curations.tasks import auto_review_curation_request
+
+    uow.register(
+        TaskOp.for_async_apply(
+            auto_review_curation_request,
+            args=[str(request.id)],
+            countdown=15,
+        )
+    )
 
 
 class CurationCreateAndSubmitAction(actions.CreateAndSubmitAction):
@@ -35,6 +52,7 @@ class CurationCreateAndSubmitAction(actions.CreateAndSubmitAction):
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the create & submit action."""
         clear_curations_cache()
+        _maybe_schedule_auto_review(uow, self.request)
         uow.register(
             NotificationOp(
                 CurationRequestSubmitNotificationBuilder.build(
@@ -56,6 +74,7 @@ class CurationSubmitAction(actions.SubmitAction):
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the submit action."""
         clear_curations_cache()
+        _maybe_schedule_auto_review(uow, self.request)
         uow.register(
             NotificationOp(
                 CurationRequestSubmitNotificationBuilder.build(
@@ -216,6 +235,7 @@ class CurationResubmitAction(actions.RequestAction):
     def execute(self, identity: Identity, uow: UnitOfWork) -> None:
         """Execute the resubmit action."""
         clear_curations_cache()
+        _maybe_schedule_auto_review(uow, self.request)
         uow.register(
             NotificationOp(
                 CurationRequestResubmitNotificationBuilder.build(

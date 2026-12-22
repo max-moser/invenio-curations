@@ -108,5 +108,20 @@ When disabled, the curation workflows (the ``CurationComponent`` checks and the
 auto-review task) are short-circuited and become no-ops.
 """
 
+CURATIONS_AUTO_ACCEPT_CURATION_REQUESTS = False
+"""Automatically accept curation requests.
+
+Either a boolean, or a callable that takes the request and returns a boolean.
+When enabled, the system automatically performs the ``review`` and ``accept``
+actions on a freshly submitted/resubmitted request.
+"""
+
+CURATIONS_AUTO_REMARKS_GENERATOR = None
+"""Generate automatic remarks (a comment) for curation requests.
+
+A callable that takes the request and returns a list of remark strings
+(rendered as an HTML comment on the request). ``None`` disables it.
+"""
+
 CURATIONS_IGNORED_FIELDS_FOR_RESET = ["metadata.publication_date", "metadata.version"]
 """List of fields that should not trigger accepted requests to be reset."""
