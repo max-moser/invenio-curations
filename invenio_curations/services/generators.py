@@ -17,7 +17,11 @@ from invenio_access.permissions import Permission, system_identity
 from invenio_pidstore.errors import PIDDoesNotExistError
 from invenio_rdm_records.records.api import RDMDraft
 from invenio_rdm_records.requests.entity_resolvers import RDMRecordProxy
-from invenio_records_permissions.generators import ConditionalGenerator, Generator
+from invenio_records_permissions.generators import (
+    ConditionalGenerator,
+    Generator,
+    IfConfig,
+)
 from invenio_requests.customizations.request_types import RequestType
 from invenio_requests.records.api import Request
 
@@ -217,3 +221,23 @@ class IfCurationRecordBasedExists(ConditionalGenerator):
             topic=record,
         )
         return bool(request)
+
+
+def IfCurationsEnabled(then_: list[Generator], else_: list[Generator]):
+    """Return a feature-flag gate dependent on the ``CURATIONS_ENABLED`` config."""
+    return IfConfig("CURATIONS_ENABLED", then_=then_, else_=else_)
+
+
+def CurationModeratorsIfRequestExists(
+    else_: list[Generator] | None = None,
+):
+    """If curations are enabled and a curation request exists, allow moderators.
+
+    Used to gate access to records that have an active curation request: if
+    curations are disabled (or no request exists) the provided ``else_`` needs
+    apply, otherwise the moderation role is allowed.
+    """
+    return IfCurationsEnabled(
+        then_=[IfCurationRecordBasedExists(then_=[CurationModerators()], else_=[])],
+        else_=else_ or [],
+    )
