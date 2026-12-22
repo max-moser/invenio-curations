@@ -23,8 +23,6 @@ from invenio_records_resources.services.uow import unit_of_work
 from invenio_requests.customizations.request_types import RequestType
 from invenio_requests.proxies import current_request_type_registry
 from invenio_requests.records.api import Request
-
-from .cache import clear_curations_cache, get_curations_cache
 from invenio_requests.registry import TypeRegistry
 from invenio_requests.services import RequestsService
 from invenio_requests.services.results import ResolverRegistry
@@ -33,6 +31,7 @@ from werkzeug.datastructures import ImmutableMultiDict
 
 from ..proxies import unproxy
 from ..requests import CurationRequest
+from .cache import clear_curations_cache, get_curations_cache
 from .diff import DiffElement
 from .errors import OpenRecordCurationRequestAlreadyExistsError, RoleNotFoundError
 from .utils import is_identity_privileged
@@ -191,11 +190,7 @@ class CurationRequestService:
     ) -> Request | None:
         """Check if current version of record has been accepted."""
         request = self._get_topic_request(identity, record)
-        if (
-            request is not None
-            and request.status == "accepted"
-            and not request.is_open
-        ):
+        if request is not None and request.status == "accepted" and not request.is_open:
             return request
         return None
 
